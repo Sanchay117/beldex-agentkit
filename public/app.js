@@ -1,14 +1,11 @@
-import { initOrbitalCanvas } from "/orbital-canvas.js";
-
-const orbital = initOrbitalCanvas();
-
 let isPaused = false;
-let currentTrace = null;
-let currentTab = "summary";
-let activeToolName = "beldex_get_balance";
+let showRaw = false;
+let lastData = null;
+let activeTool = "beldex_get_balance";
 let sandboxPusdcId = "";
+let oracleCard = null;
 
-const SAMPLE_MCP_ARGS = {
+const SAMPLE_ARGS = {
   beldex_daemon_info: {},
   beldex_get_balance: {},
   beldex_list_tokens: { offset: 0, count: 10 },
@@ -20,134 +17,114 @@ const SAMPLE_MCP_ARGS = {
     amount_display: "1.25",
     asset: "BDX",
     flash: true,
-    proof_message: "mcp-studio-invoice-01",
-    reason: "MCP Studio interactive payment",
+    proof_message: "invoice-01",
+    reason: "MCP interactive transfer",
   },
-  beldex_verify_tx_proof: {
-    txid: "",
-    address: "",
-    signature: "",
-    message: "",
-  },
-  beldex_verify_reserve_proof: {
-    address: "",
-    signature: "",
-    message: "",
-  },
+  beldex_verify_tx_proof: { txid: "", address: "", signature: "", message: "" },
+  beldex_verify_reserve_proof: { address: "", signature: "", message: "" },
   beldex_verify_agent_card: { card: {} },
   beldex_x402_fetch: {
     url: `${window.location.origin}/api/x402/research`,
     method: "GET",
-    reason: "MCP Studio x402 call",
+    reason: "MCP x402 call",
   },
 };
 
-function escapeHtml(value) {
-  return String(value ?? "")
+function esc(v) {
+  return String(v ?? "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;");
 }
 
-function setPipeline(states, verdictText, verdictClass) {
-  const nodes = document.querySelectorAll(".pipe-node");
-  nodes.forEach((node) => {
-    const key = node.getAttribute("data-step");
-    node.classList.remove("pass", "warn", "fail");
-    if (states[key]) {
-      node.classList.add(states[key]);
-    }
+function setSteps(map) {
+  document.querySelectorAll("#stepBar .step").forEach((el) => {
+    const key = el.getAttribute("data-step");
+    el.classList.remove("pass", "warn", "fail");
+    if (map[key]) el.classList.add(map[key]);
   });
-  const badge = document.getElementById("pipelineVerdict");
-  badge.textContent = verdictText;
-  badge.className = `verdict-badge ${verdictClass}`;
-
-  const stageTag = document.getElementById("stageStatusTag");
-  stageTag.textContent = verdictText.toUpperCase();
 }
 
-function renderSummary(data) {
-  const box = document.getElementById("traceSummaryView");
+function renderFlowSummary(data) {
+  const container = document.getElementById("flowSummary");
+  const approveBar = document.getElementById("approveBar");
+  approveBar.classList.add("hidden");
+
   if (!data) {
-    box.innerHTML = '<div class="empty-state">Select any scenario above to inspect the live cryptographic trace.</div>';
+    container.innerHTML =
+      '<div class="placeholder">Select an action above to run a confidential x402-bdx request.</div>';
     return;
   }
 
-  const cards = [];
+  const rows = [];
 
   if (data.scenario === "replay-attack") {
-    cards.push({ k: "Scenario", v: "Anti-Replay Proof Reuse Test", cls: "" });
-    cards.push({ k: "HTTP Status", v: `${data.httpStatus} (Blocked: ${data.blocked})`, cls: data.blocked ? "good" : "bad" });
-    cards.push({ k: "Replayed TXID", v: data.replayed_txid, full: true });
-    cards.push({ k: "Server Rejection Reason", v: data.server_response?.error || "Rejected", cls: "bad", full: true });
-  } else if (data.card && data.verification) {
-    cards.push({ k: "BNS Identity", v: data.card.bns_name, cls: "good" });
-    cards.push({ k: "Verification", v: data.verification.valid ? "VALID (Ed25519 + Daemon BNS)" : "INVALID", cls: data.verification.valid ? "good" : "bad" });
-    cards.push({ k: "RFC 7693 BLAKE2b-256 Hash", v: data.verification.bnsRecord?.name_hash || "-", full: true });
-    cards.push({ k: "Verified Wallet Address", v: data.card.wallet_address, full: true });
+    rows.push(["Status", `HTTP ${data.httpStatus} (Replay rejected)`, "bad"]);
+    rows.push(["Replayed TX", data.replayed_txid, ""]);
+    rows.push(["Reason", data.server_response?.error || "Already redeemed", "bad"]);
   } else {
-    const decision = data.policyDecision?.status || (data.ok ? "ALLOW" : "BLOCKED");
-    cards.push({
-      k: "Outcome",
-      v: data.ok ? "HTTP 200 UNLOCKED" : `HTTP ${data.httpStatus} (${decision})`,
-      cls: data.ok ? "good" : decision === "NEEDS_HUMAN_APPROVAL" ? "warn" : "bad",
-    });
-    cards.push({
-      k: "BNS Binding Verified",
-      v: data.bnsVerified === true ? "YES (Daemon bns_resolve)" : data.bnsVerified === false ? "NO / UNLISTED" : "N/A",
-      cls: data.bnsVerified ? "good" : "warn",
-    });
-    if (data.challenge) {
-      cards.push({ k: "Invoice ID", v: data.challenge.invoice_id });
-      cards.push({ k: "Asset / Atomic Amount", v: `${data.challenge.asset === "BDX" ? "BDX" : "HF-PROTO Token"} (${data.challenge.amount_atomic})` });
+    const decision = data.policyDecision?.status;
+    if (data.ok) {
+      rows.push(["Status", "200 OK · Verified via check_tx_proof", "good"]);
+    } else if (decision === "NEEDS_HUMAN_APPROVAL") {
+      rows.push(["Status", "Paused · Human approval required", "warn"]);
+      approveBar.classList.remove("hidden");
+    } else {
+      rows.push(["Status", `Blocked (${decision || data.httpStatus})`, "bad"]);
     }
+
+    if (data.challenge) {
+      const recipient = data.challenge.recipient_bns
+        ? `${data.challenge.recipient_bns}${data.bnsVerified ? " (daemon verified)" : ""}`
+        : `${data.challenge.recipient_address.slice(0, 20)}...`;
+      rows.push(["Recipient", recipient, data.bnsVerified ? "good" : ""]);
+      const assetLabel = data.challenge.asset === "BDX" ? "BDX" : "pUSDC";
+      rows.push(["Amount", `${data.challenge.amount_atomic} atomic (${assetLabel})`, ""]);
+    }
+
     if (data.txHash) {
-      cards.push({ k: "Confidential Flash TX Hash", v: data.txHash, cls: "good", full: true });
+      rows.push(["TX Hash", data.txHash, "good"]);
     }
     if (data.proofSignature) {
-      cards.push({ k: "Cryptographic OutProofV2 Signature", v: `${data.proofSignature.slice(0, 72)}...`, full: true });
+      rows.push(["Proof", `${data.proofSignature.slice(0, 56)}...`, ""]);
     }
     if (data.error) {
-      cards.push({ k: "Gate / Firewall Message", v: data.error, cls: decision === "NEEDS_HUMAN_APPROVAL" ? "warn" : "bad", full: true });
+      rows.push(["Detail", data.error, decision === "NEEDS_HUMAN_APPROVAL" ? "warn" : "bad"]);
     }
     if (data.responseBody?.data) {
-      cards.push({
-        k: "Unlocked Private Payload",
-        v: JSON.stringify(data.responseBody.data),
-        cls: "good",
-        full: true,
-      });
+      rows.push(["Payload", JSON.stringify(data.responseBody.data), "good"]);
     }
   }
 
-  box.innerHTML = cards
+  container.innerHTML = rows
     .map(
-      (c) => `
-      <div class="kv-card ${c.full ? "full" : ""}">
-        <div class="kv-k">${escapeHtml(c.k)}</div>
-        <div class="kv-v ${c.cls || ""}">${escapeHtml(c.v)}</div>
-      </div>`
+      ([k, v, cls]) =>
+        `<div class="kv-row"><div class="kv-k">${esc(k)}</div><div class="kv-v ${cls}">${esc(v)}</div></div>`
     )
     .join("");
 }
 
-function updateTraceDisplay(data) {
-  currentTrace = data;
-  renderSummary(data);
-  document.getElementById("traceRawView").textContent = JSON.stringify(data, null, 2);
+function updateFlow(data) {
+  lastData = data;
+  renderFlowSummary(data);
+  document.getElementById("flowRaw").textContent = JSON.stringify(data, null, 2);
 }
 
-window.setTraceTab = function setTraceTab(tab) {
-  currentTab = tab;
-  document.getElementById("tabSummary").classList.toggle("active", tab === "summary");
-  document.getElementById("tabRaw").classList.toggle("active", tab === "raw");
-  document.getElementById("traceSummaryView").classList.toggle("hidden", tab !== "summary");
-  document.getElementById("traceRawView").classList.toggle("hidden", tab !== "raw");
+window.switchTab = function switchTab(tab) {
+  document.querySelectorAll(".tab").forEach((btn) => {
+    btn.classList.toggle("active", btn.getAttribute("data-tab") === tab);
+  });
+  ["flow", "firewall", "mcp"].forEach((name) => {
+    document.getElementById(`pane-${name}`).classList.toggle("hidden", name !== tab);
+  });
+  document.getElementById("rawToggleBtn").classList.toggle("hidden", tab !== "flow");
 };
 
-window.copyTrace = async function copyTrace() {
-  if (!currentTrace) return;
-  await navigator.clipboard.writeText(JSON.stringify(currentTrace, null, 2));
+window.toggleRaw = function toggleRaw() {
+  showRaw = !showRaw;
+  document.getElementById("rawToggleBtn").classList.toggle("active", showRaw);
+  document.getElementById("flowRaw").classList.toggle("hidden", !showRaw);
+  document.getElementById("flowSummary").classList.toggle("hidden", showRaw);
 };
 
 async function refreshState() {
@@ -155,120 +132,83 @@ async function refreshState() {
   const data = await res.json();
 
   sandboxPusdcId = data.pusdc_token_id || "";
-  SAMPLE_MCP_ARGS.beldex_get_token_info = { token_id: sandboxPusdcId };
-  SAMPLE_MCP_ARGS.beldex_get_balance = { token_id: sandboxPusdcId };
-  if (data.oracle_agent_card) {
-    SAMPLE_MCP_ARGS.beldex_verify_agent_card = { card: data.oracle_agent_card };
-  }
-  const argsBox = document.getElementById("mcpArgsInput");
-  if (argsBox && argsBox.value.trim() === "{}" && activeToolName === "beldex_get_balance") {
-    argsBox.value = JSON.stringify(SAMPLE_MCP_ARGS.beldex_get_balance, null, 2);
-  }
+  oracleCard = data.oracle_agent_card || null;
+  SAMPLE_ARGS.beldex_get_token_info = { token_id: sandboxPusdcId };
+  SAMPLE_ARGS.beldex_get_balance = { token_id: sandboxPusdcId };
+  if (oracleCard) SAMPLE_ARGS.beldex_verify_agent_card = { card: oracleCard };
 
+  document.getElementById("daemonLabel").textContent = `HF-PROTO v${data.daemon.hard_fork || 22} Sandbox`;
   document.getElementById("statBdx").textContent = `${data.balances.bdx} BDX`;
   document.getElementById("statPusdc").textContent = `${data.balances.pUSDC} pUSDC`;
-  document.getElementById("statBudget").textContent = `${data.policy.remaining_bdx} BDX`;
-  document.getElementById("heightChip").textContent = `BLOCK #${Number(data.daemon.height).toLocaleString()}`;
-  document.getElementById("daemonLabel").textContent = `HF-PROTO v${data.daemon.hard_fork || 22} SANDBOX`;
-
-  const maxWin = Number(data.policy.max_window_bdx || 50);
-  const remWin = Number(data.policy.remaining_bdx || 0);
-  const pct = maxWin > 0 ? Math.max(0, Math.min(100, (remWin / maxWin) * 100)) : 0;
-  document.getElementById("budgetFill").style.width = `${pct}%`;
+  document.getElementById("statBudget").textContent = `${data.policy.remaining_bdx} BDX left`;
 
   document.getElementById("maxTxInput").value = data.policy.max_per_tx_bdx;
   document.getElementById("humanInput").value = data.policy.human_threshold_bdx;
+  document.getElementById("allowlistText").textContent =
+    (data.policy.allowed_recipients || []).join(", ") || "Any";
 
   isPaused = data.policy.paused;
   const pauseBtn = document.getElementById("pauseBtn");
   pauseBtn.textContent = isPaused ? "Kill Switch: PAUSED" : "Kill Switch: OFF";
-  pauseBtn.classList.toggle("active", isPaused);
+  pauseBtn.classList.toggle("active-kill", isPaused);
 
-  document.getElementById("allowlistChips").innerHTML = (data.policy.allowed_recipients || [])
-    .map((r) => `<span class="mini-pill">${escapeHtml(r)}</span>`)
-    .join("");
-
-  const auditList = document.getElementById("auditList");
+  const auditEl = document.getElementById("auditList");
   if (!data.audit.length) {
-    auditList.innerHTML = '<div class="empty-state">No transfers evaluated yet.</div>';
+    auditEl.innerHTML = '<div class="placeholder">No policy decisions recorded yet.</div>';
   } else {
-    auditList.innerHTML = data.audit
+    auditEl.innerHTML = data.audit
       .slice(-10)
       .reverse()
       .map((entry) => {
         const cls =
           entry.decision === "ALLOW"
-            ? "allow"
+            ? "badge-allow"
             : entry.decision === "NEEDS_HUMAN_APPROVAL"
-              ? "warn"
-              : "deny";
-        return `
-        <div class="audit-row">
-          <div class="audit-top">
-            <span class="sc-tag ${cls}">${escapeHtml(entry.decision)}</span>
-            <span class="sc-price">${escapeHtml(entry.recipientBns || entry.recipientAddress.slice(0, 14) + "...")}</span>
-          </div>
-          <div class="audit-reason">${escapeHtml(entry.reasons.join("; "))}</div>
-          ${entry.txHash ? `<div class="audit-reason"><code>tx: ${escapeHtml(entry.txHash.slice(0, 22))}...</code></div>` : ""}
+              ? "badge-warn"
+              : "badge-deny";
+        return `<div class="audit-line">
+          <span class="${cls}">${esc(entry.decision)}</span>
+          <span>${esc(entry.recipientBns || entry.recipientAddress.slice(0, 14) + "...")}</span>
+          <span style="color:var(--muted)">${esc(entry.reasons[0] || "")}</span>
         </div>`;
       })
       .join("");
   }
 
-  const chips = document.getElementById("mcpToolChips");
-  chips.innerHTML = data.mcp_tools
-    .map(
-      (t) =>
-        `<button class="mini-pill ${t.name === activeToolName ? "active" : ""}" onclick="selectMcpTool('${escapeHtml(t.name)}')" title="${escapeHtml(t.description)}">${escapeHtml(t.name)}</button>`
-    )
-    .join("");
+  const select = document.getElementById("mcpSelect");
+  if (!select.options.length) {
+    select.innerHTML = data.mcp_tools
+      .map((t) => `<option value="${esc(t.name)}">${esc(t.name)}</option>`)
+      .join("");
+    select.value = activeTool;
+    document.getElementById("mcpArgsInput").value = JSON.stringify(
+      SAMPLE_ARGS[activeTool] ?? {},
+      null,
+      2
+    );
+  }
 }
 
-window.runScenario = async function runScenario(name) {
-  setPipeline({ challenge: "pass" }, `Running ${name}...`, "neutral");
+window.runScenario = async function runScenario(scenario) {
+  window.switchTab("flow");
+  setSteps({ challenge: "pass" });
+
   const res = await fetch("/api/playground/run-scenario", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ scenario: name }),
+    body: JSON.stringify({ scenario }),
   });
   const data = await res.json();
-  updateTraceDisplay(data);
+  updateFlow(data);
 
-  if (name === "replay-attack") {
-    setPipeline(
-      { challenge: "pass", bns: "pass", policy: "pass", tx: "pass", verify: "fail" },
-      "402 REPLAY BLOCKED",
-      "deny"
-    );
-    orbital.pulse("deny");
-  } else if (name === "bns-card") {
-    setPipeline(
-      { bns: data.verification?.valid ? "pass" : "fail" },
-      data.verification?.valid ? "BNS CARD VERIFIED" : "CARD INVALID",
-      data.verification?.valid ? "allow" : "deny"
-    );
-    orbital.pulse(data.verification?.valid ? "allow" : "deny");
+  if (scenario === "replay-attack") {
+    setSteps({ challenge: "pass", bns: "pass", policy: "pass", tx: "pass", verify: "fail" });
   } else if (data.ok) {
-    setPipeline(
-      { challenge: "pass", bns: "pass", policy: "pass", tx: "pass", verify: "pass" },
-      "200 PRIVATE SETTLED",
-      "allow"
-    );
-    orbital.pulse("allow");
+    setSteps({ challenge: "pass", bns: "pass", policy: "pass", tx: "pass", verify: "pass" });
   } else if (data.policyDecision?.status === "NEEDS_HUMAN_APPROVAL") {
-    setPipeline(
-      { challenge: "pass", bns: "pass", policy: "warn" },
-      "HUMAN APPROVAL REQUIRED",
-      "warn"
-    );
-    orbital.pulse("warn");
+    setSteps({ challenge: "pass", bns: "pass", policy: "warn" });
   } else {
-    setPipeline(
-      { challenge: "pass", bns: data.bnsVerified ? "pass" : "warn", policy: "fail" },
-      "FIREWALL DENIED",
-      "deny"
-    );
-    orbital.pulse("deny");
+    setSteps({ challenge: "pass", bns: data.bnsVerified ? "pass" : "warn", policy: "fail" });
   }
 
   await refreshState();
@@ -277,43 +217,41 @@ window.runScenario = async function runScenario(name) {
 window.savePolicy = async function savePolicy() {
   const maxTxBdx = document.getElementById("maxTxInput").value;
   const humanBdx = document.getElementById("humanInput").value;
-  const res = await fetch("/api/playground/policy", {
+  await fetch("/api/playground/policy", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ maxTxBdx, humanBdx, paused: isPaused }),
   });
-  updateTraceDisplay(await res.json());
   await refreshState();
 };
 
 window.togglePause = async function togglePause() {
   isPaused = !isPaused;
-  orbital.pulse(isPaused ? "deny" : "allow");
   await window.savePolicy();
-};
-
-window.pickBns = function pickBns(name) {
-  document.getElementById("bnsInput").value = name;
-  window.resolveBns();
 };
 
 window.resolveBns = async function resolveBns() {
   const name = document.getElementById("bnsInput").value;
   const res = await fetch(`/api/playground/bns?name=${encodeURIComponent(name)}`);
-  const data = await res.json();
-  document.getElementById("bnsOut").textContent = JSON.stringify(data, null, 2);
-  orbital.pulse(res.ok ? "allow" : "deny");
+  document.getElementById("bnsOut").textContent = JSON.stringify(await res.json(), null, 2);
+};
+
+window.verifyCard = async function verifyCard() {
+  const res = await fetch("/api/playground/run-scenario", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ scenario: "bns-card" }),
+  });
+  document.getElementById("bnsOut").textContent = JSON.stringify(await res.json(), null, 2);
 };
 
 window.selectMcpTool = function selectMcpTool(name) {
-  activeToolName = name;
-  document.getElementById("selectedToolName").textContent = name;
+  activeTool = name;
   document.getElementById("mcpArgsInput").value = JSON.stringify(
-    SAMPLE_MCP_ARGS[name] ?? {},
+    SAMPLE_ARGS[name] ?? {},
     null,
     2
   );
-  refreshState();
 };
 
 window.runMcpTool = async function runMcpTool() {
@@ -322,18 +260,15 @@ window.runMcpTool = async function runMcpTool() {
   try {
     args = JSON.parse(document.getElementById("mcpArgsInput").value || "{}");
   } catch (err) {
-    out.textContent = `Invalid JSON arguments: ${err.message}`;
+    out.textContent = `Invalid JSON: ${err.message}`;
     return;
   }
-  out.textContent = `Calling MCP tool ${activeToolName}...`;
   const res = await fetch("/api/playground/mcp-call", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ name: activeToolName, arguments: args }),
+    body: JSON.stringify({ name: activeTool, arguments: args }),
   });
-  const data = await res.json();
-  out.textContent = JSON.stringify(data, null, 2);
-  orbital.pulse(data.isError ? "deny" : "allow");
+  out.textContent = JSON.stringify(await res.json(), null, 2);
   await refreshState();
 };
 
