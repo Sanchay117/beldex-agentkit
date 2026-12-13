@@ -16,6 +16,7 @@
     "beldex-mcp": "./src/mcp/server.ts"
   },
   "scripts": {
+    "start": "node src/demo/server.ts",
     "test": "node --test test/*.test.ts",
     "demo": "node src/demo/run-e2e.ts",
     "playground": "node src/demo/server.ts",
