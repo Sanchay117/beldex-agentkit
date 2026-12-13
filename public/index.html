@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#06090e" />
+  <title>Beldex AgentKit | Confidential MCP, Private x402 & BNS Identity</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="noise-layer" aria-hidden="true"></div>
+
+  <header class="masthead">
+    <div class="container masthead-inner">
+      <div class="brand-lockup">
+        <img src="/assets/brand-emblem.jpg" alt="Beldex AgentKit emblem" class="brand-emblem" width="38" height="38" />
+        <div>
+          <div class="brand-title">Beldex AgentKit</div>
+          <div class="brand-sub">MCP + Private x402-bdx + BNS Identity</div>
+        </div>
+      </div>
+
+      <div class="mast-meta">
+        <span class="status-pill" id="daemonPill">
+          <span class="pulse-dot"></span>
+          <span id="daemonLabel">HF-PROTO v22 SANDBOX</span>
+        </span>
+        <span class="mono-chip" id="heightChip">BLOCK #4,251,880</span>
+        <a class="nav-link" href="#mcp-studio">11 MCP Tools</a>
+        <a class="nav-link" href="https://github.com/Sanchay117/beldex-agentkit" target="_blank" rel="noreferrer">GitHub</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container page-stack">
+    <!-- Hero Vault -->
+    <section class="hero-card">
+      <div class="hero-backdrop" aria-hidden="true">
+        <img src="/assets/hero-obsidian-vault.jpg" alt="" class="hero-art" />
+        <div class="hero-scrim"></div>
+      </div>
+
+      <div class="hero-grid">
+        <div class="hero-copy">
+          <div class="eyebrow">CONFIDENTIAL AI AGENT INFRASTRUCTURE</div>
+          <h1>Private Settlement Rails for <span>Autonomous Agents</span></h1>
+          <p class="lead">
+            Settle pay-per-call APIs and MCP tools in Beldex Flash BDX or HF-PROTO Privacy Tokens.
+            Every spend is gated by a deterministic Policy Firewall, verified against daemon BNS
+            identities, and unlocked via cryptographic <code>check_tx_proof</code> with zero sender leakage.
+          </p>
+
+          <div class="hero-actions">
+            <button class="btn btn-primary" onclick="runScenario('bdx-research')">
+              Run 1.5 BDX Flash x402
+            </button>
+            <button class="btn btn-cyan" onclick="runScenario('pusdc-inference')">
+              Run 2.5 pUSDC Privacy Token
+            </button>
+            <button class="btn btn-danger-soft" onclick="runScenario('over-cap')">
+              Simulate Policy Block
+            </button>
+          </div>
+
+          <div class="telemetry-strip">
+            <div class="metric-tile">
+              <span class="metric-label">BDX Unlocked</span>
+              <span class="metric-value" id="statBdx">250 BDX</span>
+              <span class="metric-foot">Flash fee: 0.03/out + 0.019998/kB</span>
+            </div>
+            <div class="metric-tile">
+              <span class="metric-label">pUSDC (HF-PROTO)</span>
+              <span class="metric-value cyan" id="statPusdc">1,000 pUSDC</span>
+              <span class="metric-foot">6-dec confidential asset</span>
+            </div>
+            <div class="metric-tile">
+              <span class="metric-label">24h BDX Budget Left</span>
+              <span class="metric-value" id="statBudget">50 BDX</span>
+              <div class="budget-bar">
+                <div class="budget-fill" id="budgetFill" style="width: 100%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-visual" id="orbital-stage">
+          <canvas id="orbital-canvas" aria-label="Interactive cryptographic torus knot"></canvas>
+          <div class="stage-overlay-top">
+            <span class="glass-tag">CLSAG + Bulletproofs++</span>
+            <span class="glass-tag" id="stageStatusTag">READY</span>
+          </div>
+          <div class="stage-overlay-bottom">
+            <div class="mini-spec">
+              <span>BNS Hash</span>
+              <code>RFC 7693 BLAKE2b-256</code>
+            </div>
+            <div class="mini-spec">
+              <span>Proof Binding</span>
+              <code>OutProofV2 + SHA-256</code>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5-Step Protocol Pipeline Visualizer -->
+    <section class="glass-panel">
+      <div class="panel-header">
+        <div>
+          <h2>Live x402-bdx Execution Pipeline</h2>
+          <p class="panel-desc">Watch each security gate evaluate in real time across payments, human escalations, and attacks.</p>
+        </div>
+        <span class="verdict-badge neutral" id="pipelineVerdict">Awaiting Scenario</span>
+      </div>
+
+      <div class="pipeline" id="pipelineSteps">
+        <div class="pipe-node" data-step="challenge">
+          <div class="pipe-idx">01</div>
+          <div class="pipe-title">HTTP 402 Challenge</div>
+          <div class="pipe-meta">Invoice + Body Hash</div>
+        </div>
+        <div class="pipe-arrow">-&gt;</div>
+        <div class="pipe-node" data-step="bns">
+          <div class="pipe-idx">02</div>
+          <div class="pipe-title">BNS Daemon Check</div>
+          <div class="pipe-meta">MITM Address Guard</div>
+        </div>
+        <div class="pipe-arrow">-&gt;</div>
+        <div class="pipe-node" data-step="policy">
+          <div class="pipe-idx">03</div>
+          <div class="pipe-title">Policy Firewall</div>
+          <div class="pipe-meta">Caps + Allowlist</div>
+        </div>
+        <div class="pipe-arrow">-&gt;</div>
+        <div class="pipe-node" data-step="tx">
+          <div class="pipe-idx">04</div>
+          <div class="pipe-title">Flash TX + Proof</div>
+          <div class="pipe-meta">priority=0 + get_tx_proof</div>
+        </div>
+        <div class="pipe-arrow">-&gt;</div>
+        <div class="pipe-node" data-step="verify">
+          <div class="pipe-idx">05</div>
+          <div class="pipe-title">check_tx_proof</div>
+          <div class="pipe-meta">Anti-Replay + 200 OK</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Scenario Deck -->
+    <section class="glass-panel">
+      <div class="panel-header">
+        <div>
+          <h2>Interactive Scenario Deck</h2>
+          <p class="panel-desc">Trigger real HTTP 402 flows, multi-asset Privacy Token calls, and live security defenses.</p>
+        </div>
+      </div>
+
+      <div class="scenario-grid">
+        <button class="scenario-card accent" onclick="runScenario('bdx-research')">
+          <div class="sc-top">
+            <span class="sc-tag allow">AUTONOMOUS</span>
+            <span class="sc-price">1.5 BDX</span>
+          </div>
+          <div class="sc-title">Private Research Oracle</div>
+          <div class="sc-desc">Resolves <code>research-oracle.bdx</code>, pays Flash BDX, unlocks via <code>check_tx_proof</code>.</div>
+        </button>
+
+        <button class="scenario-card cyan" onclick="runScenario('pusdc-inference')">
+          <div class="sc-top">
+            <span class="sc-tag cyan">HF-PROTO TOKEN</span>
+            <span class="sc-price">2.5 pUSDC</span>
+          </div>
+          <div class="sc-title">Confidential FHE Inference</div>
+          <div class="sc-desc">POST with SHA-256 body hash bound inside proof, settled in 6-dec <code>pUSDC</code>.</div>
+        </button>
+
+        <button class="scenario-card warn" onclick="runScenario('human-escalation')">
+          <div class="sc-top">
+            <span class="sc-tag warn">ESCALATION</span>
+            <span class="sc-price">7.0 BDX</span>
+          </div>
+          <div class="sc-title">Human Approval Gate</div>
+          <div class="sc-desc">Exceeds 5 BDX autonomous threshold; pauses safely before broadcasting.</div>
+        </button>
+
+        <button class="scenario-card accent" onclick="runScenario('human-approved')">
+          <div class="sc-top">
+            <span class="sc-tag allow">OPERATOR OK</span>
+            <span class="sc-price">7.0 BDX</span>
+          </div>
+          <div class="sc-title">Approve & Settle 7 BDX</div>
+          <div class="sc-desc">Re-runs the 7 BDX institutional call with explicit human approval token.</div>
+        </button>
+
+        <button class="scenario-card danger" onclick="runScenario('over-cap')">
+          <div class="sc-top">
+            <span class="sc-tag deny">HARD BLOCK</span>
+            <span class="sc-price">25 BDX</span>
+          </div>
+          <div class="sc-title">Overspend Cap Attack</div>
+          <div class="sc-desc">Violates 10 BDX per-tx firewall cap; blocked with zero funds spent.</div>
+        </button>
+
+        <button class="scenario-card danger" onclick="runScenario('untrusted-merchant')">
+          <div class="sc-top">
+            <span class="sc-tag deny">ALLOWLIST</span>
+            <span class="sc-price">1.0 BDX</span>
+          </div>
+          <div class="sc-title">Unlisted Merchant Guard</div>
+          <div class="sc-desc">Blocks payment to an unknown address outside the BNS allowlist.</div>
+        </button>
+
+        <button class="scenario-card danger" onclick="runScenario('replay-attack')">
+          <div class="sc-top">
+            <span class="sc-tag deny">ANTI-REPLAY</span>
+            <span class="sc-price">REUSE TXID</span>
+          </div>
+          <div class="sc-title">Proof Replay Attack</div>
+          <div class="sc-desc">Re-submits a real prior <code>tx_proof</code>; server rejects with HTTP 402.</div>
+        </button>
+
+        <button class="scenario-card neutral" onclick="runScenario('bns-card')">
+          <div class="sc-top">
+            <span class="sc-tag cyan">IDENTITY</span>
+            <span class="sc-price">ED25519</span>
+          </div>
+          <div class="sc-title">Verify BNS Agent Card</div>
+          <div class="sc-desc">Checks Ed25519 signature, expiry, and live daemon BNS wallet binding.</div>
+        </button>
+      </div>
+    </section>
+
+    <!-- Workbench: Trace Inspector + Firewall Controls -->
+    <section class="workbench-grid">
+      <div class="glass-panel">
+        <div class="panel-header">
+          <div>
+            <h2>Cryptographic Trace & Receipt Inspector</h2>
+            <p class="panel-desc">Verified settlement receipts, policy decisions, and raw wire headers.</p>
+          </div>
+          <div class="tab-bar">
+            <button class="tab-btn active" id="tabSummary" onclick="setTraceTab('summary')">Summary</button>
+            <button class="tab-btn" id="tabRaw" onclick="setTraceTab('raw')">Raw JSON</button>
+            <button class="tab-btn" onclick="copyTrace()">Copy</button>
+          </div>
+        </div>
+
+        <div id="traceSummaryView" class="summary-grid">
+          <div class="empty-state">Select any scenario above to inspect the live cryptographic trace.</div>
+        </div>
+        <pre id="traceRawView" class="code-box hidden">{}</pre>
+      </div>
+
+      <div class="side-stack">
+        <div class="glass-panel">
+          <div class="panel-header">
+            <div>
+              <h2>Policy Firewall Controls</h2>
+              <p class="panel-desc">Mutate active spend guardrails live.</p>
+            </div>
+            <button class="kill-switch" id="pauseBtn" onclick="togglePause()">Kill Switch: OFF</button>
+          </div>
+
+          <div class="control-row">
+            <label class="field">
+              <span>Max / TX (BDX)</span>
+              <input id="maxTxInput" type="text" value="10" />
+            </label>
+            <label class="field">
+              <span>Human Approval &gt; (BDX)</span>
+              <input id="humanInput" type="text" value="5" />
+            </label>
+            <button class="btn btn-subtle" onclick="savePolicy()">Apply</button>
+          </div>
+
+          <div class="allowlist-box">
+            <span class="metric-label">Allowed BNS Recipients</span>
+            <div class="chip-row" id="allowlistChips"></div>
+          </div>
+        </div>
+
+        <div class="glass-panel">
+          <div class="panel-header">
+            <div>
+              <h2>Policy Audit Ledger</h2>
+              <p class="panel-desc">Every autonomous decision logged with timestamp & txHash.</p>
+            </div>
+          </div>
+          <div class="audit-list" id="auditList">
+            <div class="empty-state">No transfers evaluated yet.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- BNS Resolver + Interactive MCP Studio -->
+    <section class="workbench-grid" id="mcp-studio">
+      <div class="glass-panel">
+        <div class="panel-header">
+          <div>
+            <h2>Daemon BNS Resolver & SIBDX</h2>
+            <p class="panel-desc">Exact RFC 7693 BLAKE2b-256 <code>name_hash</code> lookup matching <code>beldexd</code>.</p>
+          </div>
+        </div>
+        <div class="control-row">
+          <input id="bnsInput" type="text" value="research-oracle.bdx" class="grow" placeholder="name.bdx" />
+          <button class="btn btn-primary" onclick="resolveBns()">Resolve</button>
+        </div>
+        <div class="quick-links">
+          <button class="mini-pill" onclick="pickBns('research-oracle.bdx')">research-oracle.bdx</button>
+          <button class="mini-pill" onclick="pickBns('fhe-inference.bdx')">fhe-inference.bdx</button>
+          <button class="mini-pill" onclick="pickBns('agent-treasury.bdx')">agent-treasury.bdx</button>
+        </div>
+        <pre id="bnsOut" class="code-box compact">Click Resolve to hash and query a .bdx identity.</pre>
+      </div>
+
+      <div class="glass-panel">
+        <div class="panel-header">
+          <div>
+            <h2>Interactive MCP Tool Studio (11 Tools)</h2>
+            <p class="panel-desc">Invoke live <code>BeldexMcpRouter</code> tools directly over JSON-RPC.</p>
+          </div>
+        </div>
+
+        <div class="mcp-tool-chips" id="mcpToolChips"></div>
+
+        <div class="mcp-runner">
+          <div class="control-row">
+            <code class="selected-tool" id="selectedToolName">beldex_get_balance</code>
+            <button class="btn btn-cyan" onclick="runMcpTool()">Invoke tools/call</button>
+          </div>
+          <textarea id="mcpArgsInput" rows="3" spellcheck="false">{}</textarea>
+          <pre id="mcpOut" class="code-box compact">Pick an MCP tool above and click Invoke tools/call.</pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer container">
+    <span>Beldex AgentKit v0.1.0 | Zero runtime dependencies | MIT License</span>
+    <span>Exact <code>docs.beldex.io</code> JSON-RPC 2.0 parity + HF-PROTO Sandbox</span>
+  </footer>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
