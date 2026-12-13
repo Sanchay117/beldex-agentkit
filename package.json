@@ -1,0 +1,37 @@
+{
+  "name": "beldex-agentkit",
+  "version": "0.1.0",
+  "description": "Confidential AI Agent Payment, Policy Firewall, Private x402 Gateway, BNS Identity, and MCP Server for Beldex.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.6.0"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./mcp": "./src/mcp/server.ts",
+    "./x402": "./src/x402/middleware.ts"
+  },
+  "bin": {
+    "beldex-mcp": "./src/mcp/server.ts"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.ts",
+    "demo": "node src/demo/run-e2e.ts",
+    "playground": "node src/demo/server.ts",
+    "mcp:sandbox": "node src/mcp/server.ts --mode sandbox",
+    "mcp:live": "node src/mcp/server.ts --mode live"
+  },
+  "keywords": [
+    "beldex",
+    "bdx",
+    "mcp",
+    "model-context-protocol",
+    "x402",
+    "privacy",
+    "ai-agents",
+    "bns",
+    "privacy-tokens",
+    "confidential-assets"
+  ]
+}
