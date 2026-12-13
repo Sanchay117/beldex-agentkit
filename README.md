@@ -1,4 +1,4 @@
-![Beldex AgentKit](public/assets/hero-obsidian-vault.jpg)
+![Beldex AgentKit](public/assets/hero-prism.jpg)
 
 # Beldex AgentKit
 
