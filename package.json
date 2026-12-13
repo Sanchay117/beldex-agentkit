@@ -17,6 +17,7 @@
   },
   "scripts": {
     "start": "node src/demo/server.ts",
+    "build:api": "node scripts/build-api.mjs",
     "test": "node --test test/*.test.ts",
     "demo": "node src/demo/run-e2e.ts",
     "playground": "node src/demo/server.ts",

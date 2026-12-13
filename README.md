@@ -4,6 +4,8 @@
 
 **Confidential AI Agent Payment Rail, Policy Firewall, Private `x402-bdx` Gateway, BNS Agent Identity, and MCP Server for Beldex.**
 
+**Live Interactive Playground:** https://beldex-agentkit.vercel.app/
+
 Built with zero runtime dependencies in pure TypeScript for Node 22.6+ / Node 24, matching Beldex's live `docs.beldex.io` JSON-RPC 2.0 specifications (`beldexd`, `beldex-wallet-rpc`, Flash TXs, `get_tx_proof` / `check_tx_proof`, `bns_resolve`, and Proto Testnet `HF-PROTO` Privacy Tokens).
 
 ## Why Beldex AgentKit Exists

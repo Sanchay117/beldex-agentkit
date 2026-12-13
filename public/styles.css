@@ -311,6 +311,8 @@ body {
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--ink);
+  white-space: nowrap;
+  flex-shrink: 0;
   transition: border-color 0.15s, background 0.15s;
 }
 
@@ -464,6 +466,8 @@ body {
   color: #1e293b;
   overflow: auto;
   max-height: 290px;
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 /* Firewall Tab */
